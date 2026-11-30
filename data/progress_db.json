@@ -775,22 +775,11 @@
       "date": "22/10/2026",
       "isoDate": "2026-10-22",
       "orgao": "ABDI / TJPB",
-      "title": "Envio dos Pedidos de Isenção (Medula)",
-      "conduta": "CONCLUÍDO. Guardar protocolos de envio no portal FGV.",
+      "title": "Envio dos Pedidos de Isenção (Medula - REDOME)",
+      "conduta": "CONCLUÍDO. Declaração do REDOME suficiente para comprovação de doador de medula.",
       "peso": "CONCLUIDO",
       "done": true,
-      "notes": "Protocolos salvos"
-    },
-    {
-      "id": "adm-02",
-      "date": "29/10/2026 (HOJE)",
-      "isoDate": "2026-10-29",
-      "orgao": "TJPB",
-      "title": "Backup Documental HEMONORTE",
-      "conduta": "Deixar pronta declaração timbrada do Hemonorte para blindar eventual recurso no TJPB.",
-      "peso": "CRITICO",
-      "done": false,
-      "notes": ""
+      "notes": "Protocolos salvos (REDOME)"
     },
     {
       "id": "adm-03",
@@ -853,7 +842,7 @@
       "isoDate": "2026-11-12",
       "orgao": "TJPB",
       "title": "Resultado Preliminar da Isenção TJPB",
-      "conduta": "Se indeferido, interpor recurso em 2 dias úteis anexando declaração do Hemonorte.",
+      "conduta": "Conferir deferimento da isenção (Doador de Medula - Declaração REDOME suficiente).",
       "peso": "CRITICO",
       "done": false,
       "notes": ""

@@ -770,9 +770,9 @@
       </div>
       <div class="kpi-card">
         <div class="kpi-title">Marcos Administrativos</div>
-        <div class="kpi-value" id="kpiAdminDone">1 / 16</div>
+        <div class="kpi-value" id="kpiAdminDone">1 / 15</div>
         <div class="kpi-sub" id="kpiAdminSub">Próximo: Heteroidentificação DATAPREV (06/12 - 09h)</div>
-        <div class="progress-bar-bg"><div class="progress-bar-fill" id="kpiAdminBar" style="width: 6%"></div></div>
+        <div class="progress-bar-bg"><div class="progress-bar-fill" id="kpiAdminBar" style="width: 7%"></div></div>
       </div>
     </div>
 
@@ -786,21 +786,13 @@
         </div>
       </div>
 
-      <!-- Alert Banner TJPB -->
-      <div class="alert-banner">
-        <div>
-          <strong>🚨 AÇÃO PREVENTIVA RECOMENDADA (TJPB — Subitem 5.4.1.2):</strong>
-          Mantenha em mãos a declaração timbrada do <strong>HEMONORTE</strong> (unidade coletora) até <strong>28/10/2026</strong> para eventual recurso caso a FGV indefira a declaração isolada do REDOME no resultado preliminar.
-        </div>
-      </div>
-
     <!-- Navigation Tabs -->
     <div class="nav-tabs">
       <button class="tab-btn active" onclick="switchTab('tab-anexo', this)">
         📊 Cronograma Diário Fase 1 (29/10 a 22/11) <span class="tab-badge" id="badge-anexo">0/22</span>
       </button>
       <button class="tab-btn" onclick="switchTab('tab-admin', this)">
-        🗓️ 1. Calendário Administrativo <span class="tab-badge" id="badge-admin">1/16</span>
+        🗓️ 1. Calendário Administrativo <span class="tab-badge" id="badge-admin">1/15</span>
       </button>
       <button class="tab-btn" onclick="switchTab('tab-sprints', this)">
         🚀 3. Macrocronograma (15 Sprints) <span class="tab-badge" id="badge-sprints">0/15</span>
@@ -1731,22 +1723,11 @@
       "date": "22/10/2026",
       "isoDate": "2026-10-22",
       "orgao": "ABDI / TJPB",
-      "title": "Envio dos Pedidos de Isenção (Medula)",
-      "conduta": "CONCLUÍDO. Guardar protocolos de envio no portal FGV.",
+      "title": "Envio dos Pedidos de Isenção (Medula - REDOME)",
+      "conduta": "CONCLUÍDO. Declaração do REDOME suficiente para comprovação de doador de medula.",
       "peso": "CONCLUIDO",
       "done": true,
-      "notes": "Protocolos salvos"
-    },
-    {
-      "id": "adm-02",
-      "date": "29/10/2026 (HOJE)",
-      "isoDate": "2026-10-29",
-      "orgao": "TJPB",
-      "title": "Backup Documental HEMONORTE",
-      "conduta": "Deixar pronta declaração timbrada do Hemonorte para blindar eventual recurso no TJPB.",
-      "peso": "CRITICO",
-      "done": false,
-      "notes": ""
+      "notes": "Protocolos salvos (REDOME)"
     },
     {
       "id": "adm-03",
@@ -1809,7 +1790,7 @@
       "isoDate": "2026-11-12",
       "orgao": "TJPB",
       "title": "Resultado Preliminar da Isenção TJPB",
-      "conduta": "Se indeferido, interpor recurso em 2 dias úteis anexando declaração do Hemonorte.",
+      "conduta": "Conferir deferimento da isenção (Doador de Medula - Declaração REDOME suficiente).",
       "peso": "CRITICO",
       "done": false,
       "notes": ""
@@ -2798,20 +2779,31 @@
       if (sInput) sInput.value = "";
 
       // 1. Load from LocalStorage if already on v45
+      function normalizeAdminState(st) {
+        st.admin = (st.admin || []).filter(i => i.id !== "adm-02");
+        const adm1 = st.admin.find(i => i.id === "adm-01");
+        const initAdm1 = INITIAL_DB.admin.find(i => i.id === "adm-01");
+        if (adm1 && initAdm1) { adm1.title = initAdm1.title; adm1.conduta = initAdm1.conduta; }
+        const adm8 = st.admin.find(i => i.id === "adm-08");
+        const initAdm8 = INITIAL_DB.admin.find(i => i.id === "adm-08");
+        if (adm8 && initAdm8) { adm8.conduta = initAdm8.conduta; }
+        if (!st.admin.some(i => i.id === "adm-16")) {
+          const idx11 = st.admin.findIndex(i => i.id === "adm-11");
+          const newAdm = INITIAL_DB.admin.find(i => i.id === "adm-16");
+          if (newAdm) st.admin.splice(idx11 >= 0 ? idx11 + 1 : st.admin.length, 0, JSON.parse(JSON.stringify(newAdm)));
+        }
+        const sp7 = (st.sprints || []).find(s => s.id === "sp-07");
+        const initSp7 = INITIAL_DB.sprints.find(s => s.id === "sp-07");
+        if (sp7 && initSp7) sp7.title = initSp7.title;
+      }
+
       const saved = localStorage.getItem(DB_KEY);
       if (saved) {
         try {
           const parsed = JSON.parse(saved);
           if (parsed && parsed.version === 45 && parsed.anexoA) {
             STATE = parsed;
-            if (!STATE.admin.some(i => i.id === "adm-16")) {
-              const idx11 = STATE.admin.findIndex(i => i.id === "adm-11");
-              const newAdm = INITIAL_DB.admin.find(i => i.id === "adm-16");
-              if (newAdm) STATE.admin.splice(idx11 >= 0 ? idx11 + 1 : STATE.admin.length, 0, JSON.parse(JSON.stringify(newAdm)));
-            }
-            const sp7 = STATE.sprints.find(s => s.id === "sp-07");
-            const initSp7 = INITIAL_DB.sprints.find(s => s.id === "sp-07");
-            if (sp7 && initSp7) sp7.title = initSp7.title;
+            normalizeAdminState(STATE);
           }
         } catch (_) {}
       }
@@ -2823,11 +2815,7 @@
           const serverData = await res.json();
           if (serverData && serverData.version === 45 && serverData.anexoA) {
             STATE = serverData;
-            if (!STATE.admin.some(i => i.id === "adm-16")) {
-              const idx11 = STATE.admin.findIndex(i => i.id === "adm-11");
-              const newAdm = INITIAL_DB.admin.find(i => i.id === "adm-16");
-              if (newAdm) STATE.admin.splice(idx11 >= 0 ? idx11 + 1 : STATE.admin.length, 0, JSON.parse(JSON.stringify(newAdm)));
-            }
+            normalizeAdminState(STATE);
             localStorage.setItem(DB_KEY, JSON.stringify(STATE));
             setSyncStatus("Conectado ao Banco SQLite Local (estudos.db)", false);
             renderAll();
