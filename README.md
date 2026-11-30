@@ -1,4 +1,4 @@
-# 📋 Dossiê Operacional Padrão v44 • ABDI + TJPB + TJRN
+# 📋 Dossiê Operacional • ABDI + TJPB + TJRN
 
 Painel interativo e banco de dados de acompanhamento de estudos, simulados e marcos administrativos para os concursos **ABDI**, **TJPB** e **TJRN** (Banca FGV).
 
