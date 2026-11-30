@@ -714,7 +714,7 @@
         </div>
         <div class="meta-box">
           <div class="meta-label">Baseline Recente</div>
-          <div class="meta-val">Aprovado DATAPREV (48/70 • 76,5 pts)</div>
+          <div class="meta-val">Aprovado DATAPREV (48/70 • 76,5 pts | Heteroidentificação: 06/12/26)</div>
         </div>
       </div>
     </div>
@@ -770,19 +770,29 @@
       </div>
       <div class="kpi-card">
         <div class="kpi-title">Marcos Administrativos</div>
-        <div class="kpi-value" id="kpiAdminDone">1 / 15</div>
-        <div class="kpi-sub" id="kpiAdminSub">Próximo: Hemonorte (Até 28/10)</div>
-        <div class="progress-bar-bg"><div class="progress-bar-fill" id="kpiAdminBar" style="width: 7%"></div></div>
+        <div class="kpi-value" id="kpiAdminDone">1 / 16</div>
+        <div class="kpi-sub" id="kpiAdminSub">Próximo: Heteroidentificação DATAPREV (06/12 - 09h)</div>
+        <div class="progress-bar-bg"><div class="progress-bar-fill" id="kpiAdminBar" style="width: 6%"></div></div>
       </div>
     </div>
 
-    <!-- Alert Banner -->
-    <div class="alert-banner">
-      <div>
-        <strong>🚨 AÇÃO PREVENTIVA RECOMENDADA (TJPB — Subitem 5.4.1.2):</strong>
-        Mantenha em mãos a declaração timbrada do <strong>HEMONORTE</strong> (unidade coletora) até <strong>28/10/2026</strong> para eventual recurso caso a FGV indefira a declaração isolada do REDOME no resultado preliminar.
+      <!-- Alert Banner DATAPREV Heteroidentificação -->
+      <div class="alert-banner" style="background: rgba(220, 38, 38, 0.14); border-color: var(--maximo); border-left: 4px solid var(--maximo);">
+        <div>
+          <strong style="color: #f87171;">🚨 PROCEDIMENTO DE HETEROIDENTIFICAÇÃO DATAPREV 2026 — DOMINGO 06/12/2026 (MANHÃ):</strong>
+          Local: <strong>Escola Estadual Raimundo Soares — Sala 8</strong> (Rua Patos, nº 0, Cidade da Esperança, CEP 59070-170, Natal/RN).
+          <strong>Portões: 09:00h às 09:30h</strong> (Horário de Brasília — fechamento rigoroso 30 min antes!) | <strong>Avaliação: 10:00h</strong> | Inscrição: <code>260000831089</code>.
+          Levar obrigatoriamente <strong>documento de identidade original físico com foto</strong> (cópia/protocolo não são aceitos; eletrônicos recolhidos em envelope lacrado).
+        </div>
       </div>
-    </div>
+
+      <!-- Alert Banner TJPB -->
+      <div class="alert-banner">
+        <div>
+          <strong>🚨 AÇÃO PREVENTIVA RECOMENDADA (TJPB — Subitem 5.4.1.2):</strong>
+          Mantenha em mãos a declaração timbrada do <strong>HEMONORTE</strong> (unidade coletora) até <strong>28/10/2026</strong> para eventual recurso caso a FGV indefira a declaração isolada do REDOME no resultado preliminar.
+        </div>
+      </div>
 
     <!-- Navigation Tabs -->
     <div class="nav-tabs">
@@ -790,7 +800,7 @@
         📊 Cronograma Diário Fase 1 (29/10 a 22/11) <span class="tab-badge" id="badge-anexo">0/22</span>
       </button>
       <button class="tab-btn" onclick="switchTab('tab-admin', this)">
-        🗓️ 1. Calendário Administrativo <span class="tab-badge" id="badge-admin">1/15</span>
+        🗓️ 1. Calendário Administrativo <span class="tab-badge" id="badge-admin">1/16</span>
       </button>
       <button class="tab-btn" onclick="switchTab('tab-sprints', this)">
         🚀 3. Macrocronograma (15 Sprints) <span class="tab-badge" id="badge-sprints">0/15</span>
@@ -1838,6 +1848,17 @@
       "notes": ""
     },
     {
+      "id": "adm-16",
+      "date": "06/12/2026 (09h00–09h30)",
+      "isoDate": "2026-12-06",
+      "orgao": "DATAPREV",
+      "title": "Procedimento de Heteroidentificação Presencial (Natal/RN)",
+      "conduta": "Escola Estadual Raimundo Soares, Sala 8 (Rua Patos, nº 0, Cidade da Esperança, CEP 59070-170). Portões: 09:00h às 09:30h (fechamento rigoroso 30 min antes). Início: 10:00h. Levar documento de identidade original físico com foto (Inscrição: 260000831089).",
+      "peso": "MAXIMO",
+      "done": false,
+      "notes": "Inscrição: 260000831089 | Sala 8 | Portões 09h00-09h30"
+    },
+    {
       "id": "adm-12",
       "date": "03/12 a 22/12 (16h)",
       "isoDate": "2026-12-22",
@@ -1954,7 +1975,7 @@
       "period": "30/11 a 06/12/26",
       "isoEnd": "2026-12-06",
       "fase": "Fase 2: Reta Final ABDI",
-      "title": "Regulamento de Licitações/Contratos e Regulamento de Convênios ABDI + Suporte Remoto + Envio Títulos/Currículo.",
+      "title": "Regulamento de Licitações/Contratos e Regulamento de Convênios ABDI + Suporte Remoto + Envio Títulos/Currículo. Dom 06/12 (09h–10h): Heteroidentificação DATAPREV (E.E. Raimundo Soares, Sala 8).",
       "meta": "300 questões + Sim. ABDI #2",
       "peso": "CRITICO",
       "done": false,
@@ -2783,6 +2804,14 @@
           const parsed = JSON.parse(saved);
           if (parsed && parsed.version === 45 && parsed.anexoA) {
             STATE = parsed;
+            if (!STATE.admin.some(i => i.id === "adm-16")) {
+              const idx11 = STATE.admin.findIndex(i => i.id === "adm-11");
+              const newAdm = INITIAL_DB.admin.find(i => i.id === "adm-16");
+              if (newAdm) STATE.admin.splice(idx11 >= 0 ? idx11 + 1 : STATE.admin.length, 0, JSON.parse(JSON.stringify(newAdm)));
+            }
+            const sp7 = STATE.sprints.find(s => s.id === "sp-07");
+            const initSp7 = INITIAL_DB.sprints.find(s => s.id === "sp-07");
+            if (sp7 && initSp7) sp7.title = initSp7.title;
           }
         } catch (_) {}
       }
@@ -2794,6 +2823,11 @@
           const serverData = await res.json();
           if (serverData && serverData.version === 45 && serverData.anexoA) {
             STATE = serverData;
+            if (!STATE.admin.some(i => i.id === "adm-16")) {
+              const idx11 = STATE.admin.findIndex(i => i.id === "adm-11");
+              const newAdm = INITIAL_DB.admin.find(i => i.id === "adm-16");
+              if (newAdm) STATE.admin.splice(idx11 >= 0 ? idx11 + 1 : STATE.admin.length, 0, JSON.parse(JSON.stringify(newAdm)));
+            }
             localStorage.setItem(DB_KEY, JSON.stringify(STATE));
             setSyncStatus("Conectado ao Banco SQLite Local (estudos.db)", false);
             renderAll();
