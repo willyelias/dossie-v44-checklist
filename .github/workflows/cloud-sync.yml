@@ -31,7 +31,7 @@ jobs:
                 const evt = JSON.parse(line);
                 if (evt.event === "message" && evt.message) {
                   const parsed = JSON.parse(evt.message);
-                  if (parsed && parsed.v === 45) latestDelta = parsed;
+                  if (parsed && parsed.v === 46) latestDelta = parsed;
                 }
               } catch (_) {}
             }
