@@ -930,7 +930,11 @@
         <br>3. <strong>GitHub Cloud Sync</strong> (abaixo): sincroniza diretamente no arquivo `data/progress_db.json` do seu repositório privado ou Gist no GitHub Pages!
       </p>
       <div class="form-group">
-        <label>GitHub Personal Access Token (PAT - com permissão `repo`)</label>
+        <label>Tópico Privado Cloud Stream (ntfy - opcional, mín. 12 caracteres, nunca salvo no código)</label>
+        <input type="password" class="form-control" id="cloudTopicInput" placeholder="Ex: meu_topico_privado_alta_entropia_9f8a7b" />
+      </div>
+      <div class="form-group">
+        <label>GitHub Personal Access Token (PAT - mantido apenas na sessão atual / sessionStorage)</label>
         <input type="password" class="form-control" id="ghTokenInput" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" />
       </div>
       <div class="form-group">
@@ -2480,11 +2484,33 @@
     // DATABASE ENGINE (IndexedDB + LocalStorage + SQLite Local API + GitHub API)
     // =========================================================================
     const DB_KEY = "DOSSIE_V46_CLOUD_0112";
-    const CLOUD_STREAM_URL = "https://ntfy.sh/dossie_v45_willy_cloud_stream_7e3b9a";
+    const CLOUD_TOPIC_KEY = "DOSSIE_CLOUD_STREAM_TOPIC";
     const TODAY_ISO = new Date().toISOString().slice(0, 10);
     let STATE = JSON.parse(JSON.stringify(INITIAL_DB));
     let currentStatusFilter = "all";
     let cloudSyncTimeout = null;
+    let LOCAL_CSRF_TOKEN = "";
+
+    function getCloudStreamUrl() {
+      const topic = (localStorage.getItem(CLOUD_TOPIC_KEY) || "").trim();
+      if (!topic || !/^[a-zA-Z0-9_-]{12,64}$/.test(topic)) return null;
+      return `https://ntfy.sh/${encodeURIComponent(topic)}`;
+    }
+
+    function escapeHtml(val) {
+      return String(val ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function safePesoClass(peso) {
+      const allowed = ["MAXIMO", "CRITICO", "ALTO", "CONCLUIDO"];
+      const p = String(peso || "").toUpperCase();
+      return allowed.includes(p) ? p : "ALTO";
+    }
 
     function buildDeltaFromState(st) {
       const done = [];
@@ -2591,6 +2617,7 @@
       try {
         const res = await fetch("/api/state", { cache: "no-store" });
         if (res.ok) {
+          LOCAL_CSRF_TOKEN = res.headers.get("X-CSRF-Token") || "";
           const serverData = await res.json();
           if (serverData && serverData.version === 46 && serverData.anexoA) {
             STATE = serverData;
@@ -2603,36 +2630,41 @@
         }
       } catch (_) {}
 
-      // 3. Pull latest Cloud Stream state automatically (works across PC, phone, and GitHub Pages without token!)
-      try {
-        setSyncStatus("Sincronizando com Banco em Nuvem...", true);
-        const res = await fetch(CLOUD_STREAM_URL + "/json?poll=1&since=24h", { cache: "no-store" });
-        if (res.ok) {
-          const text = (await res.text()).trim();
-          if (text) {
-            const lines = text.split("\n").filter(Boolean);
-            let latestDelta = null;
-            for (const line of lines) {
-              try {
-                const evt = JSON.parse(line);
-                if (evt.event === "message" && evt.message) {
-                  const p = JSON.parse(evt.message);
-                  if (p && p.v === 46) latestDelta = p;
+      // 3. Pull latest Cloud Stream state if private topic is configured
+      const streamUrl = getCloudStreamUrl();
+      if (streamUrl) {
+        try {
+          setSyncStatus("Sincronizando com Banco em Nuvem...", true);
+          const res = await fetch(streamUrl + "/json?poll=1&since=24h", { cache: "no-store" });
+          if (res.ok) {
+            const text = (await res.text()).trim();
+            if (text) {
+              const lines = text.split("\n").filter(Boolean);
+              let latestDelta = null;
+              for (const line of lines) {
+                try {
+                  const evt = JSON.parse(line);
+                  if (evt.event === "message" && evt.message) {
+                    const p = JSON.parse(evt.message);
+                    if (p && p.v === 46) latestDelta = p;
+                  }
+                } catch (_) {}
+              }
+              if (latestDelta) {
+                const localTime = new Date(STATE.lastUpdated || 0).getTime();
+                if (!saved || latestDelta.t >= localTime) {
+                  applyDeltaToState(STATE, latestDelta);
+                  localStorage.setItem(DB_KEY, JSON.stringify(STATE));
+                  saveToIndexedDB(STATE);
                 }
-              } catch (_) {}
-            }
-            if (latestDelta) {
-              const localTime = new Date(STATE.lastUpdated || 0).getTime();
-              if (!saved || latestDelta.t >= localTime) {
-                applyDeltaToState(STATE, latestDelta);
-                localStorage.setItem(DB_KEY, JSON.stringify(STATE));
-                saveToIndexedDB(STATE);
               }
             }
           }
+          setSyncStatus("☁️ Nuvem + IndexedDB Sincronizados", false);
+        } catch (_) {
+          setSyncStatus("Salvo Localmente no Navegador (IndexedDB Ativo)", false);
         }
-        setSyncStatus("☁️ Nuvem + IndexedDB Sincronizados Automaticamente (Sem Token)", false);
-      } catch (_) {
+      } else {
         setSyncStatus("Salvo Localmente no Navegador (IndexedDB Ativo)", false);
       }
 
@@ -2642,10 +2674,16 @@
     async function syncCloudNow(manualClick = false) {
       const sInput = document.getElementById("searchInput");
       if (sInput && sInput.value === "admin") sInput.value = "";
+      const streamUrl = getCloudStreamUrl();
+      if (!streamUrl) {
+        if (manualClick) openCloudModal();
+        else setSyncStatus("Salvo no Navegador (IndexedDB Ativo)", false);
+        return;
+      }
       try {
-        setSyncStatus("Gravando na Nuvem Automaticamente...", true);
+        setSyncStatus("Gravando na Nuvem...", true);
         const delta = buildDeltaFromState(STATE);
-        await fetch(CLOUD_STREAM_URL, {
+        await fetch(streamUrl, {
           method: "POST",
           body: JSON.stringify(delta)
         });
@@ -2666,22 +2704,26 @@
 
       // 1. Try saving to local SQLite backend if running
       try {
+        const headers = { "Content-Type": "application/json" };
+        if (LOCAL_CSRF_TOKEN) headers["X-CSRF-Token"] = LOCAL_CSRF_TOKEN;
         const res = await fetch("/api/state", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers,
           body: JSON.stringify(STATE)
         });
         if (res.ok) {
-          setSyncStatus("Salvo em SQLite (estudos.db) + Nuvem às " + new Date().toLocaleTimeString(), false);
+          setSyncStatus("Salvo em SQLite (estudos.db) às " + new Date().toLocaleTimeString(), false);
         }
       } catch (_) {}
 
-      // 2. Auto-sync to Cloud Stream (debounced 600ms so typing scores is super fast)
-      setSyncStatus("Sincronizando com a Nuvem...", true);
-      if (cloudSyncTimeout) clearTimeout(cloudSyncTimeout);
-      cloudSyncTimeout = setTimeout(() => {
-        syncCloudNow(false);
-      }, 600);
+      // 2. Auto-sync to Cloud Stream if private topic configured
+      if (getCloudStreamUrl()) {
+        setSyncStatus("Sincronizando com a Nuvem...", true);
+        if (cloudSyncTimeout) clearTimeout(cloudSyncTimeout);
+        cloudSyncTimeout = setTimeout(() => {
+          syncCloudNow(false);
+        }, 600);
+      }
     }
 
     function setSyncStatus(msg, syncing = false) {
@@ -2739,25 +2781,25 @@
           </td>
           <td>
             <div class="date-tag">
-              ${row.date}
+              ${escapeHtml(row.date)}
               ${isPast && !row.done ? '<span class="tag-past">⏳ PASSOU</span>' : ''}
               ${isToday ? '<span class="tag-today">📍 HOJE</span>' : ''}
             </div>
-            <div style="font-size: 0.73rem; color: var(--text-secondary);">${row.day}</div>
+            <div style="font-size: 0.73rem; color: var(--text-secondary);">${escapeHtml(row.day)}</div>
           </td>
-          <td style="font-weight: 600; white-space: nowrap;">${row.sprint}</td>
-          <td style="font-family: 'JetBrains Mono', monospace; font-size: 0.76rem; white-space: nowrap;">${row.time}</td>
-          <td class="item-title" style="font-weight: 600;">${row.title}</td>
-          <td style="color: var(--text-secondary); font-size: 0.78rem;">${row.method}</td>
-          <td><span class="peso-badge peso-${row.peso}">${row.peso}</span></td>
+          <td style="font-weight: 600; white-space: nowrap;">${escapeHtml(row.sprint)}</td>
+          <td style="font-family: 'JetBrains Mono', monospace; font-size: 0.76rem; white-space: nowrap;">${escapeHtml(row.time)}</td>
+          <td class="item-title" style="font-weight: 600;">${escapeHtml(row.title)}</td>
+          <td style="color: var(--text-secondary); font-size: 0.78rem;">${escapeHtml(row.method)}</td>
+          <td><span class="peso-badge peso-${safePesoClass(row.peso)}">${escapeHtml(row.peso)}</span></td>
           <td style="text-align: center;">
-            <input type="number" min="0" max="${row.targetQ}" class="score-input" value="${row.acertos}" placeholder="0"
+            <input type="number" min="0" max="${Number(row.targetQ) || 0}" class="score-input" value="${escapeHtml(row.acertos)}" placeholder="0"
               oninput="updateAnexoScore(${idx}, this.value)" />
           </td>
-          <td style="text-align: center; font-family: 'JetBrains Mono', monospace; font-weight: 700;">${row.targetQ}</td>
+          <td style="text-align: center; font-family: 'JetBrains Mono', monospace; font-weight: 700;">${Number(row.targetQ) || 0}</td>
           <td style="text-align: center;" id="pct-cell-${idx}">${pctHtml}</td>
           <td>
-            <input type="text" class="note-input" value="${row.notes || ""}" placeholder="Anotar..."
+            <input type="text" class="note-input" value="${escapeHtml(row.notes || "")}" placeholder="Anotar..."
               onchange="updateNote('anexoA', ${idx}, this.value)" />
           </td>
         `;
@@ -2786,16 +2828,16 @@
             <input type="checkbox" class="custom-chk" ${row.done ? "checked" : ""} onchange="toggleItem('admin', ${idx}, this.checked)" />
           </td>
           <td>
-            <span class="date-tag">${row.date}</span>
+            <span class="date-tag">${escapeHtml(row.date)}</span>
             ${isPast && !row.done ? '<span class="tag-past">⏳ PASSOU</span>' : ''}
             ${isToday && !row.done ? '<span class="tag-today">🚨 HOJE</span>' : ''}
           </td>
-          <td style="font-weight: 700;">${row.orgao}</td>
-          <td class="item-title" style="font-weight: 600;">${row.title}</td>
-          <td style="color: var(--text-secondary);">${row.conduta}</td>
-          <td><span class="peso-badge peso-${row.peso}">${row.peso}</span></td>
+          <td style="font-weight: 700;">${escapeHtml(row.orgao)}</td>
+          <td class="item-title" style="font-weight: 600;">${escapeHtml(row.title)}</td>
+          <td style="color: var(--text-secondary);">${escapeHtml(row.conduta)}</td>
+          <td><span class="peso-badge peso-${safePesoClass(row.peso)}">${escapeHtml(row.peso)}</span></td>
           <td>
-            <input type="text" class="note-input" value="${row.notes || ""}" placeholder="Protocolo / Obs..."
+            <input type="text" class="note-input" value="${escapeHtml(row.notes || "")}" placeholder="Protocolo / Obs..."
               onchange="updateNote('admin', ${idx}, this.value)" />
           </td>
         `;
@@ -2821,21 +2863,21 @@
           <td class="chk-wrap">
             <input type="checkbox" class="custom-chk" ${row.done ? "checked" : ""} onchange="toggleItem('sprints', ${idx}, this.checked)" />
           </td>
-          <td style="font-weight: 800; white-space: nowrap;">${row.sprint}</td>
+          <td style="font-weight: 800; white-space: nowrap;">${escapeHtml(row.sprint)}</td>
           <td>
-            <span class="date-tag">${row.period}</span>
+            <span class="date-tag">${escapeHtml(row.period)}</span>
             ${isPast && !row.done ? '<span class="tag-past">⏳ ENCERRADA</span>' : ''}
           </td>
-          <td style="font-weight: 600; color: var(--accent);">${row.fase}</td>
-          <td class="item-title">${row.title}</td>
-          <td style="font-weight: 600; white-space: nowrap;">${row.meta}</td>
-          <td><span class="peso-badge peso-${row.peso}">${row.peso}</span></td>
+          <td style="font-weight: 600; color: var(--accent);">${escapeHtml(row.fase)}</td>
+          <td class="item-title">${escapeHtml(row.title)}</td>
+          <td style="font-weight: 600; white-space: nowrap;">${escapeHtml(row.meta)}</td>
+          <td><span class="peso-badge peso-${safePesoClass(row.peso)}">${escapeHtml(row.peso)}</span></td>
           <td style="text-align: center;">
-            <input type="number" class="score-input" value="${row.qDone || ""}" placeholder="0"
+            <input type="number" class="score-input" value="${escapeHtml(row.qDone || "")}" placeholder="0"
               onchange="updateSprintQ(${idx}, this.value)" />
           </td>
           <td>
-            <input type="text" class="note-input" value="${row.notes || ""}" placeholder="Nota Simulado..."
+            <input type="text" class="note-input" value="${escapeHtml(row.notes || "")}" placeholder="Nota Simulado..."
               onchange="updateNote('sprints', ${idx}, this.value)" />
           </td>
         `;
@@ -2864,17 +2906,17 @@
         card.className = "section-card";
         card.innerHTML = `
           <div class="section-header">
-            <div class="section-title">${nucleoName}</div>
+            <div class="section-title">${escapeHtml(nucleoName)}</div>
             <span class="tab-badge">${doneCount} / ${totalCount} concluídos</span>
           </div>
           <div class="microfoco-grid">
             ${items.map(it => `
               <label class="microfoco-item ${it.done ? 'done' : ''}">
                 <input type="checkbox" class="custom-chk" style="margin-top: 2px;" ${it.done ? "checked" : ""}
-                  onchange="toggleItem('nucleos', ${it.idx}, this.checked)" />
+                  onchange="toggleItem('nucleos', ${Number(it.idx)}, this.checked)" />
                 <div>
-                  <span class="mf-cat">${it.cat}</span>
-                  <span class="mf-text">${it.title}</span>
+                  <span class="mf-cat">${escapeHtml(it.cat)}</span>
+                  <span class="mf-text">${escapeHtml(it.title)}</span>
                 </div>
               </label>
             `).join("")}
@@ -2902,7 +2944,7 @@
         card.className = "section-card";
         card.innerHTML = `
           <div class="section-header">
-            <div class="section-title">⏰ ${faseName}</div>
+            <div class="section-title">⏰ ${escapeHtml(faseName)}</div>
           </div>
           <div class="table-responsive">
             <table>
@@ -2921,13 +2963,13 @@
                   <tr class="${row.done ? 'row-done' : ''}">
                     <td class="chk-wrap">
                       <input type="checkbox" class="custom-chk" ${row.done ? "checked" : ""}
-                        onchange="toggleItem('grades', ${row.idx}, this.checked)" />
+                        onchange="toggleItem('grades', ${Number(row.idx)}, this.checked)" />
                     </td>
-                    <td style="font-weight: 700; white-space: nowrap;">${row.dia}</td>
-                    <td style="font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; white-space: nowrap;">${row.horario}</td>
-                    <td class="item-title" style="font-weight: 500;">${row.title}</td>
-                    <td style="color: var(--text-secondary);">${row.meta}</td>
-                    <td><span class="peso-badge peso-${row.peso}">${row.peso}</span></td>
+                    <td style="font-weight: 700; white-space: nowrap;">${escapeHtml(row.dia)}</td>
+                    <td style="font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; white-space: nowrap;">${escapeHtml(row.horario)}</td>
+                    <td class="item-title" style="font-weight: 500;">${escapeHtml(row.title)}</td>
+                    <td style="color: var(--text-secondary);">${escapeHtml(row.meta)}</td>
+                    <td><span class="peso-badge peso-${safePesoClass(row.peso)}">${escapeHtml(row.peso)}</span></td>
                   </tr>
                 `).join("")}
               </tbody>
@@ -3072,25 +3114,33 @@
     function importDatabaseJSON(e) {
       const file = e.target.files[0];
       if (!file) return;
+      if (file.size > 512 * 1024) {
+        alert("Arquivo excede o limite de segurança (512 KB).");
+        return;
+      }
       const reader = new FileReader();
       reader.onload = (ev) => {
         try {
           const imported = JSON.parse(ev.target.result);
-          if (imported && imported.anexoA) {
+          if (imported && Array.isArray(imported.anexoA) && Array.isArray(imported.admin)) {
             STATE = imported;
             persistState();
             renderAll();
             alert("✅ Backup do banco de dados importado com sucesso!");
+          } else {
+            alert("Estrutura de arquivo JSON inválida.");
           }
         } catch (err) {
-          alert("Erro ao importar arquivo JSON: " + err.message);
+          alert("Erro ao importar arquivo JSON: formato inválido.");
         }
       };
       reader.readAsText(file);
     }
 
     function openCloudModal() {
-      document.getElementById("ghTokenInput").value = localStorage.getItem("DOSSIE_GH_TOKEN") || "";
+      localStorage.removeItem("DOSSIE_GH_TOKEN");
+      document.getElementById("cloudTopicInput").value = localStorage.getItem(CLOUD_TOPIC_KEY) || "";
+      document.getElementById("ghTokenInput").value = sessionStorage.getItem("DOSSIE_GH_TOKEN") || "";
       document.getElementById("ghRepoInput").value = localStorage.getItem("DOSSIE_GH_REPO") || "willyelias/dossie-v44-checklist";
       document.getElementById("cloudModal").classList.add("open");
     }
@@ -3099,23 +3149,45 @@
       document.getElementById("cloudModal").classList.remove("open");
     }
 
+    function isValidRepoSlug(repo) {
+      return /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(repo);
+    }
+
     async function saveAndPushGitHub() {
+      const topic = document.getElementById("cloudTopicInput").value.trim();
+      if (topic) {
+        if (!/^[a-zA-Z0-9_-]{12,64}$/.test(topic)) {
+          alert("O tópico privado Cloud Stream deve conter entre 12 e 64 caracteres alfanuméricos, '_' ou '-'.");
+          return;
+        }
+        localStorage.setItem(CLOUD_TOPIC_KEY, topic);
+      } else {
+        localStorage.removeItem(CLOUD_TOPIC_KEY);
+      }
+
       const token = document.getElementById("ghTokenInput").value.trim();
       const repo = document.getElementById("ghRepoInput").value.trim();
-      if (!token || !repo) {
-        alert("Informe o Token do GitHub e o nome do Repositório.");
+      if (token && repo) {
+        if (!isValidRepoSlug(repo)) {
+          alert("Formato inválido de repositório. Use usuario/repositorio.");
+          return;
+        }
+        sessionStorage.setItem("DOSSIE_GH_TOKEN", token);
+        localStorage.setItem("DOSSIE_GH_REPO", repo);
+        await pushToGitHubSilent(true);
+      } else if (topic) {
+        await syncCloudNow(true);
+      } else {
+        alert("Informe um Tópico Privado Cloud Stream ou o Token + Repositório do GitHub.");
         return;
       }
-      localStorage.setItem("DOSSIE_GH_TOKEN", token);
-      localStorage.setItem("DOSSIE_GH_REPO", repo);
-      await pushToGitHubSilent(true);
       closeCloudModal();
     }
 
     async function pushToGitHubSilent(showAlert = false) {
-      const token = localStorage.getItem("DOSSIE_GH_TOKEN");
+      const token = sessionStorage.getItem("DOSSIE_GH_TOKEN");
       const repo = localStorage.getItem("DOSSIE_GH_REPO") || "willyelias/dossie-v44-checklist";
-      if (!token) return;
+      if (!token || !isValidRepoSlug(repo)) return;
 
       setSyncStatus("Sincronizando com GitHub Cloud...", true);
       const path = "data/progress_db.json";
@@ -3162,6 +3234,10 @@
     async function pullFromGitHub() {
       const token = document.getElementById("ghTokenInput").value.trim();
       const repo = document.getElementById("ghRepoInput").value.trim();
+      if (!isValidRepoSlug(repo)) {
+        alert("Formato inválido de repositório. Use usuario/repositorio.");
+        return;
+      }
       const url = `https://api.github.com/repos/${repo}/contents/data/progress_db.json`;
       try {
         const headers = { Accept: "application/vnd.github+json" };
@@ -3170,16 +3246,19 @@
         if (res.ok) {
           const meta = await res.json();
           const decoded = decodeURIComponent(escape(atob(meta.content.replace(/\n/g, ""))));
-          STATE = JSON.parse(decoded);
-          persistState();
-          renderAll();
-          alert("✅ Estado atualizado a partir do banco no GitHub!");
-          closeCloudModal();
+          const parsed = JSON.parse(decoded);
+          if (parsed && Array.isArray(parsed.anexoA)) {
+            STATE = parsed;
+            persistState();
+            renderAll();
+            alert("✅ Estado atualizado a partir do banco no GitHub!");
+            closeCloudModal();
+          }
         } else {
           alert("Não foi possível encontrar data/progress_db.json no repositório.");
         }
       } catch (err) {
-        alert("Erro ao baixar: " + err.message);
+        alert("Erro ao baixar dados do GitHub.");
       }
     }
 
