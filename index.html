@@ -530,6 +530,18 @@
       font-weight: 700;
     }
 
+    .tag-sabbath {
+      display: inline-block;
+      font-size: 0.65rem;
+      padding: 0.1rem 0.45rem;
+      border-radius: 4px;
+      background: rgba(16, 185, 129, 0.18);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      margin-top: 0.2rem;
+      font-weight: 700;
+    }
+
     /* Score Inputs */
     .score-input {
       width: 64px;
@@ -698,7 +710,8 @@
         </div>
         <div style="text-align: right;">
           <span class="badge-version">DATA DE REFERÊNCIA</span>
-          <div style="font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 0.95rem;" id="currentDateDisplay">01/12/2026</div>
+          <div style="font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 0.95rem;" id="currentDateDisplay">30/11/2026</div>
+          <div id="scheduleStartBadge" style="font-size: 0.74rem; color: #34d399; font-weight: 700; margin-top: 0.2rem;">🚀 Início amanhã: Terça, 01/12/2026</div>
         </div>
       </div>
 
@@ -737,8 +750,11 @@
         <button class="btn btn-primary" onclick="syncCloudNow(true)">
           ☁️ Sincronizar Nuvem Agora (Automático)
         </button>
-        <button class="btn" onclick="exportDatabaseJSON()">
-          ⬇️ Exportar JSON/CSV
+        <button class="btn" onclick="exportDatabaseJSON()" title="Exporta backup completo em JSON">
+          ⬇️ Exportar JSON
+        </button>
+        <button class="btn" onclick="exportDatabaseCSV()" title="Exporta planilha de acompanhamento em CSV (Excel)">
+          📊 Exportar CSV
         </button>
         <button class="btn" onclick="document.getElementById('importFile').click()">
           ⬆️ Importar Backup
@@ -779,13 +795,29 @@
       </div>
     </div>
 
-      <!-- Alert Banner DATAPREV Heteroidentificação -->
-      <div class="alert-banner" style="background: rgba(220, 38, 38, 0.14); border-color: var(--maximo); border-left: 4px solid var(--maximo);">
+      <!-- Alert Banner DATAPREV Heteroidentificação (Destaque até 06/12/2026) -->
+      <div class="alert-banner" id="bannerDataprev" style="background: rgba(220, 38, 38, 0.14); border-color: var(--maximo); border-left: 4px solid var(--maximo);">
         <div>
           <strong style="color: #f87171;">🚨 PROCEDIMENTO DE HETEROIDENTIFICAÇÃO DATAPREV 2026 — DOMINGO 06/12/2026 (MANHÃ):</strong>
           Local: <strong>Escola Estadual Raimundo Soares — Sala 8</strong> (Rua Patos, nº 0, Cidade da Esperança, CEP 59070-170, Natal/RN).
           <strong>Portões: 09:00h às 09:30h</strong> (Horário de Brasília — fechamento rigoroso 30 min antes!) | <strong>Avaliação: 10:00h</strong> | Inscrição: <code>260000831089</code>.
           Levar obrigatoriamente <strong>documento de identidade original físico com foto</strong> (cópia/protocolo não são aceitos; eletrônicos recolhidos em envelope lacrado).
+        </div>
+      </div>
+
+      <!-- Alert Banner ABDI Títulos e Currículo Padrão (03/12 a 22/12/2026) -->
+      <div class="alert-banner" id="bannerAbdiTitulos" style="display: none; background: rgba(234, 88, 12, 0.14); border-color: var(--critical); border-left: 4px solid var(--critical);">
+        <div>
+          <strong style="color: #fb923c;">📄 ENVIO DE CURRÍCULO PADRÃO + TÍTULOS ABDI (03/12 A 22/12/2026 ÀS 16H):</strong>
+          Enviar no portal da FGV os comprovantes de <strong>10 anos de experiência em Infraestrutura/Suporte (10,0 pts)</strong> + preenchimento obrigatório do <strong>Currículo Padrão (etapa eliminatória)</strong> + executar o Teste Prévio da Plataforma Online (02 e 03/12).
+        </div>
+      </div>
+
+      <!-- Alert Banner Sabbath Lock (Sexta após 17h00 até Sábado 18h00) -->
+      <div class="alert-banner" id="bannerSabbath" style="display: none; background: rgba(16, 185, 129, 0.12); border-color: var(--success); border-left: 4px solid var(--success);">
+        <div>
+          <strong style="color: #34d399;">🕯️ BLOQUEIO VISUAL DE SABBATH ATIVO (SEXTA 17H00 ATÉ SÁBADO):</strong>
+          Período sagrado de descanso e recuperação cognitiva. Estudos formais pausados; retorno programado para domingo às 08h00.
         </div>
       </div>
 
@@ -2762,13 +2794,19 @@
         const isPast = row.isoDate < TODAY_ISO;
         const isToday = row.isoDate === TODAY_ISO;
 
-        const acertosNum = parseInt(row.acertos, 10);
+        const targetQ = Number(row.targetQ) || 0;
+        const rawAcertos = parseInt(row.acertos, 10);
+        const acertosNum = !isNaN(rawAcertos) ? Math.max(0, targetQ > 0 ? Math.min(rawAcertos, targetQ) : rawAcertos) : NaN;
         let pctHtml = `<span class="pct-pill pct-none">—</span>`;
-        if (!isNaN(acertosNum) && row.targetQ > 0) {
-          const pct = Math.round((acertosNum / row.targetQ) * 100);
+        if (targetQ === 0) {
+          pctHtml = `<span class="pct-pill pct-high">MARCO</span>`;
+        } else if (!isNaN(acertosNum) && targetQ > 0) {
+          const pct = Math.min(100, Math.max(0, Math.round((acertosNum / targetQ) * 100)));
           const cls = pct >= 75 ? "pct-high" : (pct >= 60 ? "pct-mid" : "pct-low");
           pctHtml = `<span class="pct-pill ${cls}">${pct}%</span>`;
         }
+
+        const isFridayLock = row.day === "Sexta-feira" && String(row.time || "").includes("17h00");
 
         const tr = document.createElement("tr");
         if (row.done) tr.classList.add("row-done");
@@ -2788,15 +2826,18 @@
             <div style="font-size: 0.73rem; color: var(--text-secondary);">${escapeHtml(row.day)}</div>
           </td>
           <td style="font-weight: 600; white-space: nowrap;">${escapeHtml(row.sprint)}</td>
-          <td style="font-family: 'JetBrains Mono', monospace; font-size: 0.76rem; white-space: nowrap;">${escapeHtml(row.time)}</td>
+          <td style="font-family: 'JetBrains Mono', monospace; font-size: 0.76rem; white-space: nowrap;">
+            <div>${escapeHtml(row.time)}</div>
+            ${isFridayLock ? '<span class="tag-sabbath">🕯️ TRAVA 17H • SABBATH</span>' : ''}
+          </td>
           <td class="item-title" style="font-weight: 600;">${escapeHtml(row.title)}</td>
           <td style="color: var(--text-secondary); font-size: 0.78rem;">${escapeHtml(row.method)}</td>
           <td><span class="peso-badge peso-${safePesoClass(row.peso)}">${escapeHtml(row.peso)}</span></td>
           <td style="text-align: center;">
-            <input type="number" min="0" max="${Number(row.targetQ) || 0}" class="score-input" value="${escapeHtml(row.acertos)}" placeholder="0"
-              oninput="updateAnexoScore(${idx}, this.value)" />
+            <input type="number" min="0" max="${targetQ}" class="score-input" value="${escapeHtml(row.acertos)}" placeholder="${targetQ === 0 ? '—' : '0'}"
+              ${targetQ === 0 ? "disabled" : ""} oninput="updateAnexoScore(${idx}, this.value)" />
           </td>
-          <td style="text-align: center; font-family: 'JetBrains Mono', monospace; font-weight: 700;">${Number(row.targetQ) || 0}</td>
+          <td style="text-align: center; font-family: 'JetBrains Mono', monospace; font-weight: 700;">${targetQ}</td>
           <td style="text-align: center;" id="pct-cell-${idx}">${pctHtml}</td>
           <td>
             <input type="text" class="note-input" value="${escapeHtml(row.notes || "")}" placeholder="Anotar..."
@@ -3007,13 +3048,15 @@
       let totalAcertos = 0;
 
       STATE.anexoA.forEach(r => {
-        const ac = parseInt(r.acertos, 10);
-        if (!isNaN(ac)) {
-          qResolved += r.targetQ;
-          qTargetWithScore += r.targetQ;
-          totalAcertos += ac;
-        } else if (r.done) {
-          qResolved += r.targetQ;
+        const targetQ = Number(r.targetQ) || 0;
+        const rawAc = parseInt(r.acertos, 10);
+        if (!isNaN(rawAc) && targetQ > 0) {
+          const clampedAc = Math.max(0, Math.min(rawAc, targetQ));
+          qResolved += targetQ;
+          qTargetWithScore += targetQ;
+          totalAcertos += clampedAc;
+        } else if (r.done && targetQ > 0) {
+          qResolved += targetQ;
         }
       });
 
@@ -3031,6 +3074,7 @@
     }
 
     function renderAll() {
+      updateDynamicHeaderAndBanners();
       renderAnexoA();
       renderAdmin();
       renderSprints();
@@ -3049,10 +3093,20 @@
     }
 
     function updateAnexoScore(idx, val) {
-      STATE.anexoA[idx].acertos = val;
-      if (val !== "" && !isNaN(parseInt(val, 10))) {
+      const targetQ = Number(STATE.anexoA[idx].targetQ) || 0;
+      let cleanVal = String(val ?? "").trim();
+      if (cleanVal !== "") {
+        const num = parseInt(cleanVal, 10);
+        if (isNaN(num) || num < 0) {
+          cleanVal = "0";
+        } else if (targetQ > 0 && num > targetQ) {
+          cleanVal = String(targetQ);
+        } else {
+          cleanVal = String(num);
+        }
         STATE.anexoA[idx].done = true;
       }
+      STATE.anexoA[idx].acertos = cleanVal;
       persistState();
       renderAnexoA();
     }
@@ -3104,11 +3158,66 @@
     // EXPORT / IMPORT / GITHUB CLOUD SYNC
     // =========================================================================
     function exportDatabaseJSON() {
-      const blob = new Blob([JSON.stringify(STATE, null, 2)], { type: "application/json" });
+      const blob = new Blob([JSON.stringify(STATE, null, 2)], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `dossie_v44_backup_${TODAY_ISO}.json`;
+      a.href = url;
+      a.download = `dossie_v46_backup_${TODAY_ISO}.json`;
+      document.body.appendChild(a);
       a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function exportDatabaseCSV() {
+      const escapeCsv = (v) => {
+        const s = String(v ?? "").replace(/"/g, '""');
+        return `"${s}"`;
+      };
+      const lines = [
+        ["ID", "Categoria", "Data_Periodo", "Dia", "Sprint_Fase", "Horario_Orgao", "Titulo", "Metodo_Conduta", "Peso", "Concluido", "Acertos_Feitas", "Meta_Q", "Pct", "Notas"].join(";")
+      ];
+
+      (STATE.anexoA || []).forEach(r => {
+        const targetQ = Number(r.targetQ) || 0;
+        const ac = parseInt(r.acertos, 10);
+        const pct = (!isNaN(ac) && targetQ > 0) ? `${Math.min(100, Math.max(0, Math.round((ac / targetQ) * 100)))}%` : (targetQ === 0 ? "MARCO" : "");
+        lines.push([
+          escapeCsv(r.id), escapeCsv("Cronograma Diário"), escapeCsv(r.date), escapeCsv(r.day),
+          escapeCsv(r.sprint), escapeCsv(r.time), escapeCsv(r.title), escapeCsv(r.method),
+          escapeCsv(r.peso), escapeCsv(r.done ? "SIM" : "NAO"), escapeCsv(r.acertos),
+          escapeCsv(targetQ), escapeCsv(pct), escapeCsv(r.notes || "")
+        ].join(";"));
+      });
+
+      (STATE.admin || []).forEach(r => {
+        lines.push([
+          escapeCsv(r.id), escapeCsv("Calendário Admin"), escapeCsv(r.date), escapeCsv(""),
+          escapeCsv(""), escapeCsv(r.orgao), escapeCsv(r.title), escapeCsv(r.conduta),
+          escapeCsv(r.peso), escapeCsv(r.done ? "SIM" : "NAO"), escapeCsv(""),
+          escapeCsv(""), escapeCsv(""), escapeCsv(r.notes || "")
+        ].join(";"));
+      });
+
+      (STATE.sprints || []).forEach(r => {
+        lines.push([
+          escapeCsv(r.id), escapeCsv("Macrocronograma Sprints"), escapeCsv(r.period), escapeCsv(""),
+          escapeCsv(r.sprint), escapeCsv(r.fase), escapeCsv(r.title), escapeCsv(r.meta),
+          escapeCsv(r.peso), escapeCsv(r.done ? "SIM" : "NAO"), escapeCsv(r.qDone || ""),
+          escapeCsv(""), escapeCsv(""), escapeCsv(r.notes || "")
+        ].join(";"));
+      });
+
+      const csvContent = "\uFEFF" + lines.join("\r\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `dossie_v46_planilha_${TODAY_ISO}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
     function importDatabaseJSON(e) {
@@ -3262,8 +3371,56 @@
       }
     }
 
+    function updateDynamicHeaderAndBanners() {
+      const now = new Date();
+      const isoToday = TODAY_ISO;
+      document.getElementById("currentDateDisplay").textContent = now.toLocaleDateString("pt-BR");
+
+      // 1. Cabeçalho e Referência Temporal
+      const startBadge = document.getElementById("scheduleStartBadge");
+      if (startBadge) {
+        if (isoToday < "2026-12-01") {
+          startBadge.textContent = "🚀 Início amanhã: Terça, 01/12/2026";
+          startBadge.style.color = "#34d399";
+        } else if (isoToday === "2026-12-01") {
+          startBadge.textContent = "🔥 Início HOJE: Terça, 01/12/2026 (Sprint 01 Ativa)";
+          startBadge.style.color = "#60a5fa";
+        } else if (isoToday <= "2026-12-20") {
+          startBadge.textContent = "⚡ Fase 1 Ativa • Reta Final ABDI (Prova: 20/12)";
+          startBadge.style.color = "#fbbf24";
+        } else {
+          startBadge.textContent = "⚖️ Fase 2 Ativa • Virada TJPB (Prova: 24/01/27)";
+          startBadge.style.color = "#fb923c";
+        }
+      }
+
+      // 2. Rotação Automática de Banners (Heteroidentificação até 06/12 -> Títulos ABDI 03/12 a 22/12)
+      const bannerDataprev = document.getElementById("bannerDataprev");
+      const bannerAbdi = document.getElementById("bannerAbdiTitulos");
+      const admDataprev = (STATE.admin || []).find(i => i.id === "adm-16");
+      const admTitulos = (STATE.admin || []).find(i => i.id === "adm-12");
+
+      if (bannerDataprev) {
+        const showDataprev = isoToday <= "2026-12-06" && !(admDataprev && admDataprev.done);
+        bannerDataprev.style.display = showDataprev ? "flex" : "none";
+      }
+      if (bannerAbdi) {
+        const showAbdi = isoToday >= "2026-12-03" && isoToday <= "2026-12-22" && !(admTitulos && admTitulos.done);
+        bannerAbdi.style.display = showAbdi ? "flex" : "none";
+      }
+
+      // 3. Bloqueio Visual de Sabbath (Sexta após 17h00 e Sábado)
+      const bannerSabbath = document.getElementById("bannerSabbath");
+      if (bannerSabbath) {
+        const dayOfWeek = now.getDay(); // 5 = Sexta, 6 = Sábado
+        const hour = now.getHours();
+        const isSabbathTime = (dayOfWeek === 5 && hour >= 17) || (dayOfWeek === 6 && hour < 18);
+        bannerSabbath.style.display = isSabbathTime ? "flex" : "none";
+      }
+    }
+
     // Init
-    document.getElementById("currentDateDisplay").textContent = new Date().toLocaleDateString("pt-BR");
+    updateDynamicHeaderAndBanners();
     loadState();
   </script>
 </body>
