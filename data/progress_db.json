@@ -1,7 +1,7 @@
 {
   "version": 46,
   "scheduleStart": "2026-12-01",
-  "lastUpdated": "2026-11-30T17:43:01.480692Z",
+  "lastUpdated": "2026-12-03T11:47:23.669043Z",
   "anexoA": [
     {
       "id": "ax-01",
@@ -100,7 +100,7 @@
       "day": "Quinta-feira",
       "sprint": "Sprint 01",
       "time": "17h30 – 19h15",
-      "title": "[PRIORIDADE 1 • ABDI] Institucional Bloco 3: Regulamento de Licitações e Contratos ABDI + Envio Títulos/Currículo Padrão",
+      "title": "[PRIORIDADE 1 • ABDI] Institucional Bloco 3: Regulamento de Licitações/Contratos + Check-in Online (abre 08h) e Títulos/Currículo (abre 16h)",
       "targetQ": 25,
       "method": "Leitura Comparativa + Questões",
       "peso": "MAXIMO",
@@ -520,7 +520,7 @@
       "day": "Sexta-feira",
       "sprint": "Sprint 03",
       "time": "14h00 – 17h00",
-      "title": "[VÉSPERA OPERACIONAL] Resumo Flash Institucional ABDI + Setup de Webcam/Ambiente p/ Prova Online (Fim 17h - Sabbath)",
+      "title": "[VÉSPERA OPERACIONAL] Resumo Flash Institucional ABDI + Conferir Link Exclusivo (sai até 17/12), Cabo de Rede/1 Monitor/Chrome v156+ (Fim 17h - Sabbath)",
       "targetQ": 20,
       "method": "Checklist de Prova + Descanso Mental",
       "peso": "MAXIMO",
@@ -798,14 +798,14 @@
     },
     {
       "id": "adm-03",
-      "date": "10/11/2026",
-      "isoDate": "2026-11-10",
+      "date": "02/12/2026",
+      "isoDate": "2026-12-02",
       "orgao": "ABDI",
-      "title": "Inscrição e Isenção ABDI Concluídas",
-      "conduta": "CONCLUÍDO. Inscrição ativa confirmada (Cargo: Infraestrutura e Operação).",
+      "title": "Inscrição Definitiva + Cota Negros ABDI Deferida",
+      "conduta": "CONCLUÍDO (Relação Definitiva 02/12/2026). Inscrição nº 260001178311 deferida para API – Infraestrutura e Operação (Vagas Negros). Heteroidentificação após aprovação na objetiva.",
       "peso": "CONCLUIDO",
       "done": true,
-      "notes": "Confirmado"
+      "notes": "Inscrição ABDI: 260001178311 (Pág. 81)"
     },
     {
       "id": "adm-09",
@@ -820,7 +820,7 @@
     },
     {
       "id": "adm-10",
-      "date": "01/12/2026 (Amanhã)",
+      "date": "01/12/2026",
       "isoDate": "2026-12-01",
       "orgao": "ABDI / TJPB",
       "title": "Start Oficial do Cronograma Intensivo 80/20 (Sprint 01)",
@@ -831,14 +831,14 @@
     },
     {
       "id": "adm-11",
-      "date": "02 e 03/12/2026",
-      "isoDate": "2026-12-03",
+      "date": "03/12 (08h) a 11/12 (20h)",
+      "isoDate": "2026-12-11",
       "orgao": "ABDI",
-      "title": "Regras do Teste Online e Convocação Títulos ABDI",
-      "conduta": "Executar o teste prévio obrigatório da plataforma online da FGV e conferir edital de títulos.",
-      "peso": "CRITICO",
+      "title": "Check-in Obrigatório Plataforma Online ABDI (Edital nº 05/2026)",
+      "conduta": "Acessar https://prova-abdi2026.conhecimento.fgv.br/ (Login e Senha: CPF sem pontos/traços). Usar o MESMO PC e internet da prova (Chrome v156+, 1 monitor, 8GB RAM, >=10Mbps, webcam/mic; proibido celular/tablet). Enviar foto do doc original, fazer reconhecimento facial, aceitar termo e concluir prova-teste. Sem prorrogação!",
+      "peso": "MAXIMO",
       "done": false,
-      "notes": ""
+      "notes": "prova-abdi2026.conhecimento.fgv.br | Login/Senha: CPF"
     },
     {
       "id": "adm-16",
@@ -853,25 +853,25 @@
     },
     {
       "id": "adm-12",
-      "date": "03/12 a 22/12 (16h)",
+      "date": "03/12 (16h) a 22/12 (16h)",
       "isoDate": "2026-12-22",
       "orgao": "ABDI",
-      "title": "Envio de Currículo Padrão + Títulos (10 pts)",
-      "conduta": "Enviar comprovantes de 10 anos de Infra + Currículo Padrão (eliminatório).",
+      "title": "Envio Currículo Padrão (Eliminatório) + Títulos ABDI (Edital nº 04/2026)",
+      "conduta": "Portal FGV (conhecimento.fgv.br/concursos/psabdi): 1) Currículo Padrão Anexo I em PDF único <=5MB com declaração do item 7 marcada (ELIMINATÓRIO); 2) Títulos (máx. 10 pts, PDF/JPG <=5MB, frente e verso, até 5 arq./alínea, SEM substituição posterior): A-Espec. >=360h (1,0/máx 2,0), B-Mestrado (1,5), C-Doutorado (2,5), D-Certificações válidas via exame (0,5/máx 2,0), E-Experiência na área (0,5/ano completo até 4 anos = 2,0 pts; CTPS/CTPS Digital + Declaração timbrada c/ razão social, CNPJ, datas, atividades e assinatura).",
       "peso": "MAXIMO",
       "done": false,
-      "notes": ""
+      "notes": "Sem acréscimos/substituições após envio! Guardar originais."
     },
     {
       "id": "adm-13",
-      "date": "20/12/2026 (13h30)",
+      "date": "20/12/2026 (13h30–17h00)",
       "isoDate": "2026-12-20",
       "orgao": "ABDI",
-      "title": "PROVA OBJETIVA ONLINE ABDI",
-      "conduta": "Prova remota (13h30–17h00): 60 questões FGV. Virada imediata p/ TJPB no dia 21/12.",
+      "title": "PROVA OBJETIVA ONLINE ABDI (60 Questões FGV)",
+      "conduta": "Link exclusivo sai em conhecimento.fgv.br/concursos/psabdi até 17/12 (3 dias antes) e abre às 13h00 (acesso obrigatório até 13h25). Ambiente reservado sem terceiros, 1 monitor. ATENÇÃO (item 5.4): interrupção de internet durante a prova ELIMINA sem retorno! Virada imediata p/ TJPB em 21/12.",
       "peso": "MAXIMO",
       "done": false,
-      "notes": ""
+      "notes": "Link até 17/12 | Acesso 13h00-13h25 | Queda de internet elimina"
     },
     {
       "id": "adm-14",
