@@ -798,10 +798,11 @@
       <!-- Alert Banner DATAPREV Heteroidentificação (Destaque até 06/12/2026) -->
       <div class="alert-banner" id="bannerDataprev" style="background: rgba(220, 38, 38, 0.14); border-color: var(--maximo); border-left: 4px solid var(--maximo);">
         <div>
-          <strong style="color: #f87171;">🚨 PROCEDIMENTO DE HETEROIDENTIFICAÇÃO DATAPREV 2026 — DOMINGO 06/12/2026 (MANHÃ):</strong>
+          <strong style="color: #f87171;">🚨 HETEROIDENTIFICAÇÃO DATAPREV 2026 (F00085) — DOMINGO 06/12/2026 (MANHÃ):</strong>
+          Cargo: <strong>Arquitetura, Engenharia e Sustentação Tecnológica</strong> | Inscrição: <code>260000831089</code>.
           Local: <strong>Escola Estadual Raimundo Soares — Sala 8</strong> (Rua Patos, nº 0, Cidade da Esperança, CEP 59070-170, Natal/RN).
-          <strong>Portões: 09:00h às 09:30h</strong> (Horário de Brasília — fechamento rigoroso 30 min antes!) | <strong>Avaliação: 10:00h</strong> | Inscrição: <code>260000831089</code>.
-          Levar obrigatoriamente <strong>documento de identidade original físico com foto</strong> (cópia/protocolo não são aceitos; eletrônicos recolhidos em envelope lacrado).
+          <strong>Portões: 09:00h às 09:30h</strong> (Horário de Brasília — fechamento rigoroso 30 min antes!) | <strong>Avaliação: 10:00h</strong>.
+          Levar obrigatoriamente <strong>documento de identidade original físico com foto</strong> (cópia/protocolo/registros pretéritos não são aceitos; filmagem obrigatória; vedado celular após 09h30 — eletrônicos recolhidos em envelope lacrado até sair do local).
         </div>
       </div>
 
@@ -998,7 +999,7 @@
     const INITIAL_DB = {
   "version": 46,
   "scheduleStart": "2026-12-01",
-  "lastUpdated": "2026-12-03T11:47:23.669043Z",
+  "lastUpdated": "2026-12-03T11:50:49.453203Z",
   "anexoA": [
     {
       "id": "ax-01",
@@ -1842,11 +1843,11 @@
       "date": "06/12/2026 (09h00–09h30)",
       "isoDate": "2026-12-06",
       "orgao": "DATAPREV",
-      "title": "Procedimento de Heteroidentificação Presencial (Natal/RN)",
-      "conduta": "Escola Estadual Raimundo Soares, Sala 8 (Rua Patos, nº 0, Cidade da Esperança, CEP 59070-170). Portões: 09:00h às 09:30h (fechamento rigoroso 30 min antes). Início: 10:00h. Levar documento de identidade original físico com foto (Inscrição: 260000831089).",
+      "title": "Procedimento de Heteroidentificação Presencial — F00085 (Natal/RN)",
+      "conduta": "Cargo: Arquitetura, Engenharia e Sustentação Tecnológica (Inscrição: 260000831089). Local: Escola Estadual Raimundo Soares, Sala 8 (Rua Patos, nº 0, Cidade da Esperança, CEP 59070-170). Portões: 09:00h às 09:30h (fechamento rigoroso 30 min antes); Avaliação: 10:00h (Brasília). Levar doc. identidade original físico com foto (cópia/protocolo/certidões pretéritas não são aceitos; perda/roubo exige B.O. <=30 dias). Filmagem obrigatória; vedado celular/circular após 09h30; eletrônicos lacrados em envelope até sair do local.",
       "peso": "MAXIMO",
       "done": false,
-      "notes": "Inscrição: 260000831089 | Sala 8 | Portões 09h00-09h30"
+      "notes": "F00085 | Inscrição: 260000831089 | Sala 8 | Portões 09h00-09h30"
     },
     {
       "id": "adm-12",
@@ -2628,7 +2629,7 @@
       // 1. Load from LocalStorage if already on v46
       function normalizeAdminState(st) {
         st.admin = (st.admin || []).filter(i => i.id !== "adm-02");
-        ["adm-01", "adm-03", "adm-10", "adm-11", "adm-12", "adm-13"].forEach(id => {
+        ["adm-01", "adm-03", "adm-10", "adm-11", "adm-12", "adm-13", "adm-16"].forEach(id => {
           const item = st.admin.find(i => i.id === id);
           const initItem = INITIAL_DB.admin.find(i => i.id === id);
           if (item && initItem) {
