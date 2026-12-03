@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="no-referrer" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://api.github.com https://ntfy.sh; img-src 'self' data:; base-uri 'self'; form-action 'none';" />
   <title>Dossiê Operacional v44 • ABDI + TJPB + TJRN</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -3193,8 +3195,11 @@
 
     function exportDatabaseCSV() {
       const escapeCsv = (v) => {
-        const s = String(v ?? "").replace(/"/g, '""');
-        return `"${s}"`;
+        let s = String(v ?? "");
+        if (/^[=+\-@\t\r]/.test(s)) {
+          s = "'" + s;
+        }
+        return `"${s.replace(/"/g, '""')}"`;
       };
       const lines = [
         ["ID", "Categoria", "Data_Periodo", "Dia", "Sprint_Fase", "Horario_Orgao", "Titulo", "Metodo_Conduta", "Peso", "Concluido", "Acertos_Feitas", "Meta_Q", "Pct", "Notas"].join(";")
@@ -3242,6 +3247,49 @@
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
+    function sanitizeImportedState(imported) {
+      if (!imported || typeof imported !== "object" || Array.isArray(imported)) return null;
+      const requiredCols = ["anexoA", "admin", "sprints", "nucleos", "grades"];
+      for (const col of requiredCols) {
+        if (!Array.isArray(imported[col]) || imported[col].length > 200) return null;
+      }
+      const clean = JSON.parse(JSON.stringify(INITIAL_DB));
+      const doneSet = new Set();
+      const scores = {};
+      const notes = {};
+      for (const col of requiredCols) {
+        for (const item of imported[col]) {
+          if (!item || typeof item !== "object") continue;
+          const id = String(item.id || "");
+          if (!/^[a-z]{2,4}-\d{1,3}$/.test(id)) continue;
+          if (item.done === true) doneSet.add(id);
+          if (col === "anexoA" && item.acertos !== undefined && /^\d{0,4}$/.test(String(item.acertos).trim())) {
+            scores[id] = String(item.acertos).trim();
+          }
+          if (col === "sprints" && item.qDone !== undefined && /^\d{0,4}$/.test(String(item.qDone).trim())) {
+            scores[id] = String(item.qDone).trim();
+          }
+          if (typeof item.notes === "string" && item.notes.trim() !== "") {
+            notes[id] = item.notes.slice(0, 500);
+          }
+        }
+      }
+      for (const col of requiredCols) {
+        for (const item of clean[col]) {
+          item.done = doneSet.has(item.id);
+          if (scores[item.id] !== undefined) {
+            if (col === "anexoA") item.acertos = scores[item.id];
+            if (col === "sprints") item.qDone = scores[item.id];
+          }
+          if (notes[item.id] !== undefined) {
+            item.notes = notes[item.id];
+          }
+        }
+      }
+      clean.lastUpdated = new Date().toISOString();
+      return clean;
+    }
+
     function importDatabaseJSON(e) {
       const file = e.target.files[0];
       if (!file) return;
@@ -3253,11 +3301,12 @@
       reader.onload = (ev) => {
         try {
           const imported = JSON.parse(ev.target.result);
-          if (imported && Array.isArray(imported.anexoA) && Array.isArray(imported.admin)) {
-            STATE = imported;
+          const sanitized = sanitizeImportedState(imported);
+          if (sanitized) {
+            STATE = sanitized;
             persistState();
             renderAll();
-            alert("✅ Backup do banco de dados importado com sucesso!");
+            alert("✅ Backup do banco de dados importado e validado com sucesso!");
           } else {
             alert("Estrutura de arquivo JSON inválida.");
           }
@@ -3281,7 +3330,14 @@
     }
 
     function isValidRepoSlug(repo) {
-      return /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(repo);
+      if (typeof repo !== "string" || !/^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(repo)) {
+        return false;
+      }
+      const [owner, name] = repo.split("/");
+      if (owner === "." || owner === ".." || name === "." || name === ".." || repo.includes("..")) {
+        return false;
+      }
+      return true;
     }
 
     async function saveAndPushGitHub() {
@@ -3378,12 +3434,15 @@
           const meta = await res.json();
           const decoded = decodeURIComponent(escape(atob(meta.content.replace(/\n/g, ""))));
           const parsed = JSON.parse(decoded);
-          if (parsed && Array.isArray(parsed.anexoA)) {
-            STATE = parsed;
+          const sanitized = sanitizeImportedState(parsed);
+          if (sanitized) {
+            STATE = sanitized;
             persistState();
             renderAll();
-            alert("✅ Estado atualizado a partir do banco no GitHub!");
+            alert("✅ Estado atualizado e validado a partir do banco no GitHub!");
             closeCloudModal();
+          } else {
+            alert("Dados recebidos do GitHub possuem estrutura inválida.");
           }
         } else {
           alert("Não foi possível encontrar data/progress_db.json no repositório.");

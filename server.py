@@ -7,14 +7,43 @@ import hmac
 import http.server
 import json
 import os
+import posixpath
 import re
 import secrets
 import sqlite3
 from datetime import datetime
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
-PORT = 8080
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def _load_local_env():
+    env_path = os.path.join(BASE_DIR, ".env")
+    if not os.path.isfile(env_path):
+        return
+    try:
+        with open(env_path, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                k = k.strip()
+                v = v.strip().strip('"').strip("'")
+                if k and k not in os.environ:
+                    os.environ[k] = v
+    except OSError:
+        pass
+
+
+_load_local_env()
+
+try:
+    _env_port = int(os.environ.get("DOSSIE_PORT", "8080"))
+    PORT = _env_port if 1024 <= _env_port <= 65535 else 8080
+except ValueError:
+    PORT = 8080
+
 DATA_DIR = os.path.join(BASE_DIR, "data")
 DB_PATH = os.path.join(DATA_DIR, "estudos.db")
 JSON_PATH = os.path.join(DATA_DIR, "progress_db.json")
@@ -22,6 +51,7 @@ JSON_PATH = os.path.join(DATA_DIR, "progress_db.json")
 MAX_BODY_BYTES = 512 * 1024  # 512 KB limit against DoS
 ALLOWED_COLLECTIONS = ("anexoA", "admin", "sprints", "nucleos", "grades")
 ALLOWED_STATIC_PATHS = {"/", "/index.html", "/data/progress_db.json"}
+ALLOWED_HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
 ALLOWED_ORIGINS = {f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"}
 ITEM_ID_RE = re.compile(r"^[a-z]{2,4}-\d{1,3}$")
 SAFE_NUMERIC_RE = re.compile(r"^\d{0,4}$")
@@ -63,7 +93,7 @@ def validate_and_sanitize_state(data: dict) -> dict:
     if not isinstance(data, dict):
         raise ValueError("Payload must be a JSON object.")
     version = data.get("version")
-    if not isinstance(version, int) or not (1 <= version <= 100):
+    if type(version) is not int or not (1 <= version <= 100):
         raise ValueError("Invalid version number.")
 
     for col in ALLOWED_COLLECTIONS:
@@ -79,6 +109,17 @@ def validate_and_sanitize_state(data: dict) -> dict:
             item["done"] = bool(item.get("done", False))
             if "notes" in item:
                 item["notes"] = str(item.get("notes", ""))[:500]
+            if "targetQ" in item:
+                raw_tq = item.get("targetQ", 0)
+                if isinstance(raw_tq, bool):
+                    raise ValueError("Invalid targetQ value.")
+                try:
+                    tq = int(raw_tq or 0)
+                except (ValueError, TypeError):
+                    raise ValueError("Invalid targetQ value.")
+                if not (0 <= tq <= 1000):
+                    raise ValueError("targetQ out of range.")
+                item["targetQ"] = tq
             if col == "anexoA" and "acertos" in item:
                 ac = str(item.get("acertos", "")).strip()
                 item["acertos"] = ac if SAFE_NUMERIC_RE.match(ac) else ""
@@ -125,8 +166,10 @@ def save_state_to_sqlite(data: dict):
                 ))
         conn.commit()
 
-    with open(JSON_PATH, "w", encoding="utf-8") as f:
+    tmp_json_path = JSON_PATH + ".tmp"
+    with open(tmp_json_path, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
+    os.replace(tmp_json_path, JSON_PATH)
 
 
 def load_state_from_sqlite():
@@ -168,21 +211,55 @@ class ChecklistRequestHandler(http.server.SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _verify_same_origin_and_csrf(self) -> bool:
+    def _is_valid_host(self) -> bool:
+        host = (self.headers.get("Host") or "").strip().lower()
+        return host in ALLOWED_HOSTS
+
+    def _normalized_path(self) -> str:
+        raw_path = unquote(urlparse(self.path).path)
+        if "\x00" in raw_path or "\\" in raw_path:
+            return ""
+        norm = posixpath.normpath(raw_path)
+        return "/" if raw_path == "/" else norm
+
+    def _verify_same_origin(self) -> bool:
+        if not self._is_valid_host():
+            return False
         origin = self.headers.get("Origin")
         if origin and origin not in ALLOWED_ORIGINS:
             return False
         sec_site = self.headers.get("Sec-Fetch-Site")
         if sec_site and sec_site not in ("same-origin", "none"):
             return False
+        return True
+
+    def _verify_same_origin_and_csrf(self) -> bool:
+        if not self._verify_same_origin():
+            return False
         client_token = self.headers.get("X-CSRF-Token", "")
         if not client_token or not hmac.compare_digest(client_token, LOCAL_CSRF_TOKEN):
             return False
         return True
 
+    def do_HEAD(self):
+        if not self._is_valid_host():
+            self._send_json(403, {"error": "Invalid Host header."})
+            return
+        parsed_path = self._normalized_path()
+        if parsed_path not in ALLOWED_STATIC_PATHS:
+            self._send_json(403, {"error": "Forbidden route."})
+            return
+        super().do_HEAD()
+
     def do_GET(self):
-        parsed_path = urlparse(self.path).path
+        if not self._is_valid_host():
+            self._send_json(403, {"error": "Invalid Host header."})
+            return
+        parsed_path = self._normalized_path()
         if parsed_path == "/api/state":
+            if not self._verify_same_origin():
+                self._send_json(403, {"error": "Cross-Origin access denied."})
+                return
             try:
                 data = load_state_from_sqlite() or {}
                 self.send_response(200)
@@ -202,7 +279,10 @@ class ChecklistRequestHandler(http.server.SimpleHTTPRequestHandler):
         super().do_GET()
 
     def do_POST(self):
-        parsed_path = urlparse(self.path).path
+        if not self._is_valid_host():
+            self._send_json(403, {"error": "Invalid Host header."})
+            return
+        parsed_path = self._normalized_path()
         if parsed_path != "/api/state":
             self._send_json(404, {"error": "Not found."})
             return

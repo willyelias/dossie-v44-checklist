@@ -1,0 +1,15 @@
+# Segredos e variáveis de ambiente locais
+.env
+.env.*
+!.env.example
+
+# Artefatos Python compilados
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Arquivos temporários SQLite (WAL/SHM) e backups locais
+data/*.db-wal
+data/*.db-shm
+data/*.tmp
+*.bak
